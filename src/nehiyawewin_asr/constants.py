@@ -28,3 +28,7 @@ KEY_STEP: str = "step"
 
 # Fallback string when elapsed time cannot be estimated.
 UNKNOWN_TIME: str = "Unknown"
+
+SHORT_VOWELS: set = {'a', 'e', 'i', 'o', 'u'}
+LONG_VOWELS: set = {'â', 'ê', 'î', 'ô', 'û'}
+ALL_VOWELS: set = {'a', 'e', 'i', 'o', 'u', 'â', 'ê', 'î', 'ô', 'û'}
