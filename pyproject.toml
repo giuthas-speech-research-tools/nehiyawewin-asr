@@ -32,7 +32,7 @@ packages = ["src/nehiyawewin_asr"]
 packages = ["src/nehiyawewin_asr"]
 
 [project.scripts]
-error-analysis = "nehiyawewin_asr:analyse_errors"
+error_analysis = "nehiyawewin_asr:analyse_errors"
 
 [[tool.uv.index]]
 name = "pytorch-cpu"

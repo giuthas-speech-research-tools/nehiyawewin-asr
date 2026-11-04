@@ -682,7 +682,7 @@ def export_frequencies_to_latex(
     show_default=True,
     help="Normalize h-digraphs (ah, eh, ih, oh, uh) to circumflex forms."
 )
-def main(
+def analyse_errors(
     input_tsv: str,
     word_output: str,
     char_output: str,
@@ -759,5 +759,5 @@ def main(
     click.echo(f"  - {cm_single_latex_output}")
 
 
-if __name__ == "__main__":
-    main()
+# if __name__ == "__main__":
+#     main()
