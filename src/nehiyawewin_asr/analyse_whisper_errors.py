@@ -11,17 +11,74 @@ Features:
 - Custom sorting for confusion matrices (vowels, circumflex, consonants,
   others).
 - Console output filters out single-occurrence anomalies.
+- Hierarchical configuration (Defaults -> User YAML -> CLI Overrides).
 """
 
 import csv
+import importlib.resources as pkg_resources
+import os
 import sys
 from collections import Counter
-from typing import Dict, List, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 import click
 import jiwer
+import yaml
+from pydantic import BaseModel, ValidationError
 
-from nehiyawewin_asr.constants import SHORT_VOWELS, LONG_VOWELS, ALL_VOWELS
+from nehiyawewin_asr.constants import ALL_VOWELS, LONG_VOWELS, SHORT_VOWELS
+
+
+class ErrorAnalysisConfig(BaseModel):
+    """Pydantic model for validating error analysis configuration."""
+    output_dir: str
+    word_output: str
+    char_output: str
+    freq_output: str
+    latex_output: str
+    cm_output: str
+    cm_single_output: str
+    cm_latex_output: str
+    cm_single_latex_output: str
+    normalize_h: bool
+
+
+def load_default_config() -> dict:
+    """Load the default configuration from the package resources."""
+    try:
+        resource = pkg_resources.files(
+            "nehiyawewin_asr.default_configuration"
+        ).joinpath("error_analysis.yaml")
+        with resource.open("r", encoding="utf-8") as f:
+            return yaml.safe_load(f) or {}
+    except FileNotFoundError:
+        click.secho(
+            "Warning: Default configuration 'error_analysis.yaml' not found.",
+            fg="yellow",
+            err=True,
+        )
+        return {}
+
+
+def load_user_config(config_path: str) -> dict:
+    """Load user-provided configuration from a YAML file."""
+    with open(config_path, "r", encoding="utf-8") as f:
+        return yaml.safe_load(f) or {}
+
+
+def resolve_path(base_dir: str, file_path: str, name: str) -> str:
+    """
+    Resolve file paths. If an absolute path is provided, ignore the base_dir
+    but notify the user. Otherwise, join with the base_dir.
+    """
+    if os.path.isabs(file_path):
+        click.secho(
+            f"Notice: Absolute path provided for {name} ('{file_path}'). "
+            f"The output dir '{base_dir}' will be ignored for this file.",
+            fg="yellow",
+        )
+        return file_path
+    return os.path.join(base_dir, file_path)
 
 
 def load_tsv_data(file_path: str) -> List[Dict[str, str]]:
@@ -114,7 +171,7 @@ def tokenize_phonetics(text: str, normalize_h: bool = False) -> List[str]:
 
     # Vowel digraphs are now handled by normalizations above. We leave an empty
     # set in case you want to add consonant digraphs (e.g., "ch", "sh") later.
-    digraphs = set()
+    digraphs: Set[str] = set()
 
     while i < n:
         if i < n - 1 and lower_text[i:i + 2] in digraphs:
@@ -181,7 +238,11 @@ def extract_character_errors(
         A tuple containing the error tally, example rows, and frequencies.
     """
     tally = {"substitute": 0, "insert": 0, "delete": 0}
-    freqs = {"substitute": Counter(), "insert": Counter(), "delete": Counter()}
+    freqs = {
+        "substitute": Counter(),
+        "insert": Counter(),
+        "delete": Counter(),
+    }
     examples = []
 
     ref_tokens = tokenize_phonetics(ref, normalize_h)
@@ -476,12 +537,11 @@ def export_confusion_matrix_to_csv(
     vocab = set()
     filtered_subs = {}
     for (r, h), count in substitutions.items():
-        if (
-            single_char_only and
-            not ((len(r) == 1 or r == "<space>") and
-                 (len(h) == 1 or h == "<space>"))
-        ):
-            continue
+        if single_char_only:
+            r_valid = len(r) == 1 or r == "<space>"
+            h_valid = len(h) == 1 or h == "<space>"
+            if not (r_valid and h_valid):
+                continue
         vocab.add(r)
         vocab.add(h)
         filtered_subs[(r, h)] = count
@@ -528,12 +588,11 @@ def export_confusion_matrix_to_latex(
     vocab = set()
     filtered_subs = {}
     for (r, h), count in substitutions.items():
-        if (
-            single_char_only and
-            not ((len(r) == 1 or r == "<space>") and
-                 (len(h) == 1 or h == "<space>"))
-        ):
-            continue
+        if single_char_only:
+            r_valid = len(r) == 1 or r == "<space>"
+            h_valid = len(h) == 1 or h == "<space>"
+            if not (r_valid and h_valid):
+                continue
         vocab.add(r)
         vocab.add(h)
         filtered_subs[(r, h)] = count
@@ -644,67 +703,153 @@ def export_frequencies_to_latex(
 
 @click.command()
 @click.argument(
-    "input_tsv", type=click.Path(exists=True, dir_okay=False, readable=True)
+    "input_tsv",
+    type=click.Path(exists=True, dir_okay=False, readable=True)
 )
 @click.option(
-    "--word-output", default="word_error_analysis.csv", show_default=True
+    "--config",
+    type=click.Path(exists=True, dir_okay=False, readable=True),
+    help="Path to a custom YAML configuration file."
 )
 @click.option(
-    "--char-output", default="character_error_analysis.csv", show_default=True
+    "--output-dir",
+    help="Directory where output files will be saved."
+)
+@click.option(
+    "--word-output",
+    help="Output file for word error analysis."
+)
+@click.option(
+    "--char-output",
+    help="Output file for character error analysis."
 )
 @click.option(
     "--freq-output",
-    default="character_error_frequencies.csv", show_default=True
+    help="Output file for character error frequencies."
 )
 @click.option(
     "--latex-output",
-    default="character_error_frequencies.tex", show_default=True
+    help="Output file for character error frequencies (LaTeX)."
 )
 @click.option(
     "--cm-output",
-    default="character_confusion_matrix.csv", show_default=True
+    help="Output file for character confusion matrix."
 )
 @click.option(
     "--cm-single-output",
-    default="character_confusion_matrix_single.csv", show_default=True
+    help="Output file for single character confusion matrix."
 )
 @click.option(
     "--cm-latex-output",
-    default="character_confusion_matrix.tex", show_default=True
+    help="Output file for character confusion matrix (LaTeX)."
 )
 @click.option(
     "--cm-single-latex-output",
-    default="character_confusion_matrix_single.tex", show_default=True
+    help="Output file for single character confusion matrix (LaTeX)."
 )
 @click.option(
     "--normalize-h/--no-normalize-h",
-    default=True,
-    show_default=True,
+    default=None,
     help="Normalize h-digraphs (ah, eh, ih, oh, uh) to circumflex forms."
 )
 def analyse_errors(
     input_tsv: str,
-    word_output: str,
-    char_output: str,
-    freq_output: str,
-    latex_output: str,
-    cm_output: str,
-    cm_single_output: str,
-    cm_latex_output: str,
-    cm_single_latex_output: str,
-    normalize_h: bool
+    config: Optional[str],
+    output_dir: Optional[str],
+    word_output: Optional[str],
+    char_output: Optional[str],
+    freq_output: Optional[str],
+    latex_output: Optional[str],
+    cm_output: Optional[str],
+    cm_single_output: Optional[str],
+    cm_latex_output: Optional[str],
+    cm_single_latex_output: Optional[str],
+    normalize_h: Optional[bool]
 ) -> None:
     """Run the comprehensive error analysis script."""
+    
+    # 1. Start with defaults bundled in package
+    config_data = load_default_config()
+
+    # 2. Merge user-provided YAML if specified
+    if config:
+        click.echo(f"Loading custom configuration from '{config}'...")
+        user_config = load_user_config(config)
+        config_data.update(user_config)
+
+    # 3. Merge CLI arguments (they take ultimate precedence)
+    cli_args = {
+        "output_dir": output_dir,
+        "word_output": word_output,
+        "char_output": char_output,
+        "freq_output": freq_output,
+        "latex_output": latex_output,
+        "cm_output": cm_output,
+        "cm_single_output": cm_single_output,
+        "cm_latex_output": cm_latex_output,
+        "cm_single_latex_output": cm_single_latex_output,
+        "normalize_h": normalize_h
+    }
+
+    for key, value in cli_args.items():
+        if value is not None:
+            config_data[key] = value
+
+    # 4. Validate final config with Pydantic
+    try:
+        validated_config = ErrorAnalysisConfig(**config_data)
+    except ValidationError as e:
+        click.secho(
+            f"Configuration Validation Error:\n{e}", fg="red", err=True
+        )
+        sys.exit(1)
+
+    # Prepare output directory
+    out_dir = validated_config.output_dir
+    if out_dir and out_dir != "." and not os.path.exists(out_dir):
+        os.makedirs(out_dir, exist_ok=True)
+        click.echo(f"Created output directory: '{out_dir}'")
+
+    # Resolve paths (respecting absolute vs relative)
+    resolved_paths = {
+        "word": resolve_path(
+            out_dir, validated_config.word_output, "word-output"
+        ),
+        "char": resolve_path(
+            out_dir, validated_config.char_output, "char-output"
+        ),
+        "freq": resolve_path(
+            out_dir, validated_config.freq_output, "freq-output"
+        ),
+        "latex": resolve_path(
+            out_dir, validated_config.latex_output, "latex-output"
+        ),
+        "cm": resolve_path(
+            out_dir, validated_config.cm_output, "cm-output"
+        ),
+        "cm_single": resolve_path(
+            out_dir, validated_config.cm_single_output, "cm-single-output"
+        ),
+        "cm_latex": resolve_path(
+            out_dir, validated_config.cm_latex_output, "cm-latex-output"
+        ),
+        "cm_single_latex": resolve_path(
+            out_dir,
+            validated_config.cm_single_latex_output,
+            "cm-single-latex-output"
+        ),
+    }
+
     click.echo(f"Loading data from '{input_tsv}'...")
     try:
         data = load_tsv_data(input_tsv)
-    except Exception as e:
-        click.secho(f"Error: {e}", fg="red", err=True)
+    except KeyError as e:
+        click.secho(f"Error loading TSV: {e}", fg="red", err=True)
         sys.exit(1)
 
     click.echo(f"Processing {len(data)} records...")
     w_tally, w_ex, c_tally, c_ex, c_freqs = analyze_all_errors(
-        data, normalize_h=normalize_h
+        data, normalize_h=validated_config.normalize_h
     )
 
     click.secho(
@@ -735,28 +880,27 @@ def analyse_errors(
         "Character Error Types", "Full Reference SRO", "Full Predicted SRO"
     ]
 
-    export_examples_to_csv(c_ex, char_output, char_headers)
-    export_examples_to_csv(w_ex, word_output, word_headers)
-    export_frequencies_to_csv(c_freqs, freq_output)
-    export_frequencies_to_latex(c_freqs, latex_output)
+    export_examples_to_csv(c_ex, resolved_paths["char"], char_headers)
+    export_examples_to_csv(w_ex, resolved_paths["word"], word_headers)
+    export_frequencies_to_csv(c_freqs, resolved_paths["freq"])
+    export_frequencies_to_latex(c_freqs, resolved_paths["latex"])
 
-    export_confusion_matrix_to_csv(c_freqs, cm_output, single_char_only=False)
     export_confusion_matrix_to_csv(
-        c_freqs, cm_single_output, single_char_only=True)
+        c_freqs, resolved_paths["cm"], single_char_only=False
+    )
+    export_confusion_matrix_to_csv(
+        c_freqs, resolved_paths["cm_single"], single_char_only=True
+    )
     export_confusion_matrix_to_latex(
-        c_freqs, cm_latex_output, single_char_only=False)
+        c_freqs, resolved_paths["cm_latex"], single_char_only=False
+    )
     export_confusion_matrix_to_latex(
-        c_freqs, cm_single_latex_output, single_char_only=True)
+        c_freqs, resolved_paths["cm_single_latex"], single_char_only=True
+    )
 
     click.secho("The following files were written:", fg="green")
-    click.echo(f"  - {char_output}")
-    click.echo(f"  - {word_output}")
-    click.echo(f"  - {freq_output}")
-    click.echo(f"  - {latex_output}")
-    click.echo(f"  - {cm_output}")
-    click.echo(f"  - {cm_single_output}")
-    click.echo(f"  - {cm_latex_output}")
-    click.echo(f"  - {cm_single_latex_output}")
+    for name, path in resolved_paths.items():
+        click.echo(f"  - {path}")
 
 
 # if __name__ == "__main__":

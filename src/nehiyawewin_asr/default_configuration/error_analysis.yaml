@@ -1,0 +1,10 @@
+output_dir: "error_analysis/"
+word_output: "word_error_analysis.csv"
+char_output: "character_error_analysis.csv"
+freq_output: "character_error_frequencies.csv"
+latex_output: "character_error_frequencies.tex"
+cm_output: "character_confusion_matrix.csv"
+cm_single_output: "character_confusion_matrix_single.csv"
+cm_latex_output: "character_confusion_matrix.tex"
+cm_single_latex_output: "character_confusion_matrix_single.tex"
+normalize_h: false
