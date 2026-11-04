@@ -1,11 +1,11 @@
+# virtual environments and config
 venv/
 .idea/
 
 #
-# Patkit generated files
+# generated files
 #
-*.meta
-*.npz
+error_analysis
 
 ####
 # Groups of files 
