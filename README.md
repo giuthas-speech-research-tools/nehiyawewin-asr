@@ -24,3 +24,8 @@ The package is properly called nêhiyawêwin-asr, but you should use the
 ASCII-only (linguistically incorrect) spelling of `nehiyawewin-asr` in code and
 on the commandline as computers are not always that good with matching
 diacritics between systems and this can lead to broken functionality.
+
+## Releases
+
+Currently the package is only released privately. This is anticipated to change
+in the future and there might be a PyPi release eventually too. Notes on each release will be published in the [Changelog](docs/Changelog.markdown) (which conforms to the Keep A Changelog specification). For the foreseeable future release will be alpha-status pre-releases and are numbered 0.x.y according to Semantic versioning.
