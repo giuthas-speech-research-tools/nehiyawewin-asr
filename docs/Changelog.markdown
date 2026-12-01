@@ -27,10 +27,11 @@ and this project uses [Intended Effort Versioning](https://jacobtomlinson.dev/ef
 
 ### Added
 
-- Nothing yet.
+- v0.2.0 will update documentation
+- 
 
 
-## [0.1.0] - 2026-11-16
+## [0.1.0] - 2026-12-01
 
 ### Highlights
 
@@ -38,4 +39,5 @@ and this project uses [Intended Effort Versioning](https://jacobtomlinson.dev/ef
 
 ### Added
 
-- Everything so far. See documentation in this release for a fairly complete
+- Everything so far. 
+- See documentation in this release for a fairly complete description.
