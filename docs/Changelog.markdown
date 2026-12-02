@@ -28,7 +28,11 @@ and this project uses [Intended Effort Versioning](https://jacobtomlinson.dev/ef
 ### Added
 
 - v0.2.0 will update documentation
-- 
+- v0.3.0 will add entry points and isolate the training environment from the
+  analysis environment
+- v0.4.0 will add tests
+- v0.5.0 will dockerize the training environment
+- v0.6.0 will integrate the FST into the training
 
 
 ## [0.1.0] - 2026-12-01
